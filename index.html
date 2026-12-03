@@ -3,26 +3,46 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>PharmRisk Dashboard - ระบบบริหารความเสี่ยงทางยา</title>
+  <title>PharmRisk Intelligence Dashboard - ระบบบริหารความเสี่ยงทางยา</title>
   <script src="https://cdn.tailwindcss.com"></script>
   <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
   <link href="https://fonts.googleapis.com/css2?family=Sarabun:wght@300;400;500;600;700&display=swap" rel="stylesheet">
   <style>
-    body { font-family: 'Sarabun', sans-serif; background-color: #f2f8f5; }
+    :root {
+      --bg-main: #f2fbf5;
+      --primary: #15803d;
+      --primary-soft: #dcfce7;
+      --accent-alert: #dc2626;
+    }
+    body {
+      font-family: 'Sarabun', sans-serif;
+      background-color: var(--bg-main);
+    }
+    @media print {
+      .no-print { display: none !important; }
+      body { background-color: #ffffff !important; }
+    }
   </style>
 </head>
 <body class="text-slate-800">
 
   <!-- Header -->
-  <header class="bg-emerald-700 text-white shadow-md">
+  <header class="bg-emerald-700 text-white shadow-md no-print">
     <div class="max-w-7xl mx-auto px-4 py-4 flex flex-wrap items-center justify-between gap-4">
       <div>
         <h1 class="text-xl font-bold tracking-wide">PharmRisk Intelligence Dashboard</h1>
-        <p class="text-emerald-100 text-sm">กลุ่มงานเภสัชกรรมและคุ้มครองผู้บริโภค • ระบบทบทวนและยืนยันความเสี่ยงทางยา</p>
+        <p class="text-emerald-100 text-sm">กลุ่มงานเภสัชกรรมและคุ้มครองผู้บริโภค • วิเคราะห์ ทบทวน และสรุปรายงานความเสี่ยงทางยา</p>
       </div>
-      <div class="flex flex-wrap items-center gap-3">
+      <div class="flex flex-wrap items-center gap-2.5">
+        <select id="themeSelect" onchange="applyTheme()"
+                class="px-3 py-1.5 rounded-lg text-slate-800 text-xs sm:text-sm bg-emerald-50 focus:outline-none">
+          <option value="pastel-green">ธีม: เขียวอ่อนพาสเทล (ค่าเริ่มต้น)</option>
+          <option value="mint-fresh">ธีม: มิ้นต์ละมุน</option>
+          <option value="sage-clinic">ธีม: เขียวคลินิก</option>
+        </select>
+
         <select id="pharmacistName" onchange="saveSelectedPharmacist()"
-                class="px-3 py-1.5 rounded-lg text-slate-800 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-emerald-300">
+                class="px-3 py-1.5 rounded-lg text-slate-800 text-xs sm:text-sm bg-white focus:outline-none focus:ring-2 focus:ring-emerald-300">
           <option value="">-- เลือกเภสัชกรผู้ยืนยัน --</option>
           <option value="ภญ.สิริกาญจน์ วงษ์จันทร์">ภญ.สิริกาญจน์ วงษ์จันทร์</option>
           <option value="ภญ.เมธินี ภิมไพบูลย์">ภญ.เมธินี ภิมไพบูลย์</option>
@@ -37,7 +57,8 @@
           <option value="ภญ.ณัชวรางค์ ทรัพย์อัดุลชัย">ภญ.ณัชวรางค์ ทรัพย์อัดุลชัย</option>
           <option value="ภก.กรวิชญ์ โมระพัฒน์">ภก.กรวิชญ์ โมระพัฒน์</option>
         </select>
-        <button onclick="loadData()" class="bg-emerald-600 hover:bg-emerald-500 border border-emerald-400 px-4 py-1.5 rounded-lg text-sm font-medium transition">
+
+        <button onclick="loadData()" class="bg-emerald-600 hover:bg-emerald-500 border border-emerald-400 px-3.5 py-1.5 rounded-lg text-xs sm:text-sm font-medium transition">
           รีเฟรชข้อมูล
         </button>
       </div>
@@ -45,91 +66,187 @@
   </header>
 
   <main class="max-w-7xl mx-auto px-4 py-6 space-y-6">
-    <!-- KPI Cards -->
-    <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-      <div class="bg-white rounded-xl p-5 shadow-sm border border-emerald-100">
-        <p class="text-sm text-slate-500">รายงานความเสี่ยงทั้งหมด</p>
-        <p id="kpiTotal" class="text-3xl font-bold text-slate-800 mt-1">0</p>
+
+    <!-- 3. ตัวเลือกช่วงเวลา (วัน / เดือน / ปี / ปีงบ / ย้อนหลัง 3 ปี) -->
+    <section class="bg-white rounded-2xl p-4 shadow-sm border border-emerald-100 no-print">
+      <div class="flex flex-wrap items-center justify-between gap-4">
+        <div class="flex flex-wrap items-center gap-2">
+          <span class="text-sm font-bold text-emerald-900 mr-1">ช่วงเวลา:</span>
+          <button onclick="setPeriodMode('ALL')" id="pALL" class="period-btn px-3 py-1.5 rounded-lg text-xs sm:text-sm font-semibold bg-emerald-600 text-white">ทั้งหมด</button>
+          <button onclick="setPeriodMode('DAY')" id="pDAY" class="period-btn px-3 py-1.5 rounded-lg text-xs sm:text-sm font-semibold bg-emerald-50 text-emerald-800">รายวัน</button>
+          <button onclick="setPeriodMode('MONTH')" id="pMONTH" class="period-btn px-3 py-1.5 rounded-lg text-xs sm:text-sm font-semibold bg-emerald-50 text-emerald-800">รายเดือน</button>
+          <button onclick="setPeriodMode('YEAR')" id="pYEAR" class="period-btn px-3 py-1.5 rounded-lg text-xs sm:text-sm font-semibold bg-emerald-50 text-emerald-800">รายปี</button>
+          <button onclick="setPeriodMode('FISCAL')" id="pFISCAL" class="period-btn px-3 py-1.5 rounded-lg text-xs sm:text-sm font-semibold bg-emerald-50 text-emerald-800">ปีงบประมาณ</button>
+          <button onclick="setPeriodMode('3Y')" id="p3Y" class="period-btn px-3 py-1.5 rounded-lg text-xs sm:text-sm font-semibold bg-emerald-50 text-emerald-800">ย้อนหลัง 3 ปี</button>
+        </div>
+
+        <div id="periodControls" class="flex flex-wrap items-center gap-2 text-sm">
+          <input type="date" id="inputDay" onchange="refreshAllViews()" class="hidden border border-emerald-200 rounded-lg px-2.5 py-1.5" />
+          <input type="month" id="inputMonth" onchange="refreshAllViews()" class="hidden border border-emerald-200 rounded-lg px-2.5 py-1.5" />
+          <select id="inputYear" onchange="refreshAllViews()" class="hidden border border-emerald-200 rounded-lg px-2.5 py-1.5"></select>
+          <select id="inputFiscalYear" onchange="refreshAllViews()" class="hidden border border-emerald-200 rounded-lg px-2.5 py-1.5"></select>
+          <span id="periodSummaryLabel" class="text-xs sm:text-sm font-semibold text-emerald-700 bg-emerald-50 px-3 py-1.5 rounded-lg">
+            แสดงข้อมูลทั้งหมด
+          </span>
+        </div>
       </div>
-      <div class="bg-amber-50 rounded-xl p-5 shadow-sm border border-amber-200">
+    </section>
+
+    <!-- KPI Cards -->
+    <section class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+      <div class="bg-white rounded-2xl p-5 shadow-sm border border-emerald-100">
+        <p class="text-sm text-slate-500">ความเสี่ยงในช่วงเวลาที่เลือก</p>
+        <p id="kpiTotal" class="text-3xl font-bold text-emerald-900 mt-1">0</p>
+      </div>
+      <div class="bg-amber-50 rounded-2xl p-5 shadow-sm border border-amber-200">
         <p class="text-sm text-amber-800 font-medium">⏳ รอเภสัชกรยืนยัน</p>
         <p id="kpiPending" class="text-3xl font-bold text-amber-600 mt-1">0</p>
       </div>
-      <div class="bg-rose-50 rounded-xl p-5 shadow-sm border border-rose-200">
-        <p class="text-sm text-rose-800 font-medium">⚠️ กลุ่มยา HAD / LASA</p>
-        <p id="kpiAlert" class="text-3xl font-bold text-rose-600 mt-1">0</p>
+      <div class="bg-rose-50 rounded-2xl p-5 shadow-sm border border-rose-200">
+        <p class="text-sm text-red-700 font-bold">⚠️ กลุ่มยา HAD / LASA</p>
+        <p id="kpiAlert" class="text-3xl font-bold text-red-600 mt-1">0</p>
       </div>
-      <div class="bg-emerald-50 rounded-xl p-5 shadow-sm border border-emerald-200">
+      <div class="bg-emerald-50 rounded-2xl p-5 shadow-sm border border-emerald-200">
         <p class="text-sm text-emerald-800 font-medium">✅ ยืนยันข้อมูลแล้ว</p>
         <p id="kpiVerified" class="text-3xl font-bold text-emerald-700 mt-1">0</p>
       </div>
-    </div>
+    </section>
 
-    <!-- Charts Section -->
-    <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
-      <div class="bg-white rounded-xl p-5 shadow-sm border border-emerald-100">
+    <!-- 1. รายงาน ประเภท & ระดับ บนแดชบอร์ด + 2. กราฟช่วงเวลาที่เกิดเหตุ (เวรเช้า/บ่าย/ดึก) -->
+    <section class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+      <div class="bg-white rounded-2xl p-5 shadow-sm border border-emerald-100">
+        <h2 class="text-base font-bold text-emerald-900 mb-3">1A. รายงานแยกตามประเภทความคลาดเคลื่อน</h2>
+        <div class="h-60"><canvas id="errorTypeChart"></canvas></div>
+      </div>
+
+      <div class="bg-white rounded-2xl p-5 shadow-sm border border-emerald-100">
+        <h2 class="text-base font-bold text-emerald-900 mb-3">1B. รายงานแยกตามระดับ NCC MERP (A–I)</h2>
+        <div class="h-60"><canvas id="nccMerpChart"></canvas></div>
+      </div>
+
+      <div class="bg-white rounded-2xl p-5 shadow-sm border border-emerald-100">
+        <h2 class="text-base font-bold text-emerald-900 mb-3">2. ช่วงเวลาที่เกิดเหตุ (เวรเช้า / เวรบ่าย / เวรดึก)</h2>
+        <div class="h-60"><canvas id="shiftChart"></canvas></div>
+        <p class="text-xs text-slate-500 mt-2">เวรเช้า 08:00–15:59 • เวรบ่าย 16:00–23:59 • เวรดึก 00:00–07:59</p>
+      </div>
+    </section>
+
+    <!-- กราฟสรุปผู้ยืนยันและสัดส่วนสถานะ -->
+    <section class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+      <div class="bg-white rounded-2xl p-5 shadow-sm border border-emerald-100">
         <h2 class="text-base font-bold text-emerald-900 mb-3">จำนวนเคสที่ยืนยันแล้ว แยกตามเภสัชกรผู้ยืนยัน</h2>
-        <div class="h-64">
-          <canvas id="pharmacistChart"></canvas>
-        </div>
+        <div class="h-64"><canvas id="pharmacistChart"></canvas></div>
       </div>
-      <div class="bg-white rounded-xl p-5 shadow-sm border border-emerald-100">
+
+      <div class="bg-white rounded-2xl p-5 shadow-sm border border-emerald-100">
         <h2 class="text-base font-bold text-emerald-900 mb-3">สัดส่วนสถานะการยืนยันและกลุ่มยาเฝ้าระวัง</h2>
-        <div class="h-64">
-          <canvas id="statusAlertChart"></canvas>
+        <div class="h-64"><canvas id="statusAlertChart"></canvas></div>
+      </div>
+    </section>
+
+    <!-- 4. สรุปรายงานเพื่อประชุม PTC & 5. สรุปรายงานเพื่อประชุมประจำเดือน -->
+    <section class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+      <!-- 4. PTC -->
+      <div class="bg-white rounded-2xl p-5 shadow-sm border border-emerald-200 space-y-3">
+        <div class="flex flex-wrap items-center justify-between gap-2 border-b border-emerald-100 pb-3">
+          <div>
+            <h2 class="text-base font-bold text-emerald-900">4. สรุปรายงานเพื่อประชุม PTC</h2>
+            <p class="text-xs text-slate-500">สรุปอัตโนมัติตามช่วงเวลาที่เลือกด้านบน</p>
+          </div>
+          <div class="flex gap-2 no-print">
+            <button onclick="copyReport('ptcReportText')" class="px-3 py-1.5 rounded-lg bg-emerald-100 hover:bg-emerald-200 text-emerald-900 text-xs font-semibold">คัดลอก</button>
+            <button onclick="window.print()" class="px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold">พิมพ์ / PDF</button>
+          </div>
+        </div>
+        <pre id="ptcReportText" class="whitespace-pre-wrap text-xs sm:text-sm text-slate-700 bg-emerald-50/50 p-3.5 rounded-xl leading-relaxed">กำลังสรุปรายงาน PTC...</pre>
+      </div>
+
+      <!-- 5. ประชุมประจำเดือน -->
+      <div class="bg-white rounded-2xl p-5 shadow-sm border border-emerald-200 space-y-3">
+        <div class="flex flex-wrap items-center justify-between gap-2 border-b border-emerald-100 pb-3">
+          <div>
+            <h2 class="text-base font-bold text-emerald-900">5. สรุปรายงานเพื่อประชุมประจำเดือน</h2>
+            <p class="text-xs text-slate-500">เลือกเดือนที่ต้องการสรุปนำเข้าที่ประชุมกลุ่มงาน</p>
+          </div>
+          <div class="flex items-center gap-2 no-print">
+            <input type="month" id="monthlyReportMonth" onchange="renderMonthlyReport()" class="border border-emerald-200 rounded-lg px-2.5 py-1 text-xs sm:text-sm" />
+            <button onclick="copyReport('monthlyReportText')" class="px-3 py-1.5 rounded-lg bg-emerald-100 hover:bg-emerald-200 text-emerald-900 text-xs font-semibold">คัดลอก</button>
+          </div>
+        </div>
+        <pre id="monthlyReportText" class="whitespace-pre-wrap text-xs sm:text-sm text-slate-700 bg-emerald-50/50 p-3.5 rounded-xl leading-relaxed">กำลังสรุปรายงานประจำเดือน...</pre>
+      </div>
+    </section>
+
+    <!-- 6. ห้วข้อเพิ่มเติม (รองรับหัวข้อเสริมตามลิงก์ที่แนบ) -->
+    <section class="bg-white rounded-2xl p-5 shadow-sm border border-emerald-100">
+      <div class="flex items-center justify-between border-b border-emerald-100 pb-2.5 mb-3">
+        <h2 class="text-base font-bold text-emerald-900">6. หัวข้อเพิ่มเติม / บันทึกประเด็นเสริม</h2>
+        <span class="text-xs font-semibold text-red-600 bg-red-50 px-2.5 py-1 rounded-full">พร้อมปรับเพิ่มตามหัวข้อจากลิงก์</span>
+      </div>
+      <div id="extraTopicsContainer" class="grid grid-cols-1 md:grid-cols-3 gap-4 text-sm">
+        <div class="p-3.5 rounded-xl bg-emerald-50/60 border border-emerald-100">
+          <div class="font-bold text-emerald-900">การเฝ้าระวังยาความเสี่ยงสูง (HAD)</div>
+          <p id="extraHadSummary" class="text-slate-600 mt-1 text-xs">-</p>
+        </div>
+        <div class="p-3.5 rounded-xl bg-emerald-50/60 border border-emerald-100">
+          <div class="font-bold text-emerald-900">การเฝ้าระวังยาคล้ายกัน (LASA)</div>
+          <p id="extraLasaSummary" class="text-slate-600 mt-1 text-xs">-</p>
+        </div>
+        <div class="p-3.5 rounded-xl bg-emerald-50/60 border border-emerald-100">
+          <div class="font-bold text-emerald-900">ความครบถ้วนของการทบทวน</div>
+          <p id="extraVerifySummary" class="text-slate-600 mt-1 text-xs">-</p>
         </div>
       </div>
-    </div>
+    </section>
 
-    <!-- Filter & Search -->
-    <div class="bg-white rounded-xl p-4 shadow-sm border border-emerald-100 flex flex-wrap items-center justify-between gap-3">
-      <div class="flex flex-wrap items-center gap-2">
-        <button onclick="setFilter('PENDING')" id="btnPending" class="px-4 py-2 rounded-lg text-sm font-semibold bg-amber-500 text-white">
-          รอเภสัชกรยืนยัน
-        </button>
-        <button onclick="setFilter('ALL')" id="btnAll" class="px-4 py-2 rounded-lg text-sm font-semibold bg-slate-100 text-slate-700 hover:bg-slate-200">
-          ทั้งหมด
-        </button>
-        <button onclick="setFilter('VERIFIED')" id="btnVerified" class="px-4 py-2 rounded-lg text-sm font-semibold bg-slate-100 text-slate-700 hover:bg-slate-200">
-          ยืนยันแล้ว
-        </button>
+    <!-- Filter & Search Table -->
+    <section class="bg-white rounded-2xl p-4 shadow-sm border border-emerald-100 space-y-4">
+      <div class="flex flex-wrap items-center justify-between gap-3 no-print">
+        <div class="flex flex-wrap items-center gap-2">
+          <button onclick="setFilter('PENDING')" id="btnPending" class="px-4 py-2 rounded-lg text-sm font-semibold bg-amber-500 text-white">
+            รอเภสัชกรยืนยัน
+          </button>
+          <button onclick="setFilter('ALL')" id="btnAll" class="px-4 py-2 rounded-lg text-sm font-semibold bg-slate-100 text-slate-700 hover:bg-slate-200">
+            ทั้งหมด
+          </button>
+          <button onclick="setFilter('VERIFIED')" id="btnVerified" class="px-4 py-2 rounded-lg text-sm font-semibold bg-slate-100 text-slate-700 hover:bg-slate-200">
+            ยืนยันแล้ว
+          </button>
 
-        <select id="filterPharmacist" onchange="renderTable()"
-                class="px-3 py-2 border border-emerald-200 bg-emerald-50/50 rounded-lg text-sm font-medium text-slate-700 focus:outline-none focus:border-emerald-500">
-          <option value="ALL_PHARM">ผู้ยืนยัน: ทุกคน</option>
-          <option value="UNVERIFIED">ผู้ยืนยัน: ยังไม่ยืนยัน</option>
-          <option value="ภญ.สิริกาญจน์ วงษ์จันทร์">ภญ.สิริกาญจน์ วงษ์จันทร์</option>
-          <option value="ภญ.เมธินี ภิมไพบูลย์">ภญ.เมธินี ภิมไพบูลย์</option>
-          <option value="ภญ.กิตติมา เหลืองสุนทรชัย">ภญ.กิตติมา เหลืองสุนทรชัย</option>
-          <option value="ภญ.อัมรัตน์ แสนสอน">ภญ.อัมรัตน์ แสนสอน</option>
-          <option value="ภญ.ผกามาศ ขจรโมทย์">ภญ.ผกามาศ ขจรโมทย์</option>
-          <option value="ภก.จักรพงศ์ ลีเตชะประสิทธิ์">ภก.จักรพงศ์ ลีเตชะประสิทธิ์</option>
-          <option value="ภญ.ฉัตรรมา เพ็งสุข">ภญ.ฉัตรรมา เพ็งสุข</option>
-          <option value="ภญ.ณัฐณิชา กันสุทธิ">ภญ.ณัฐณิชา กันสุทธิ</option>
-          <option value="ภญ.นฤมล นิลวิสุทธิ์">ภญ.นฤมล นิลวิสุทธิ์</option>
-          <option value="ภญ.วริษฐา ฉลวยศรี">ภญ.วริษฐา ฉลวยศรี</option>
-          <option value="ภญ.ณัชวรางค์ ทรัพย์อัดุลชัย">ภญ.ณัชวรางค์ ทรัพย์อัดุลชัย</option>
-          <option value="ภก.กรวิชญ์ โมระพัฒน์">ภก.กรวิชญ์ โมระพัฒน์</option>
-        </select>
+          <select id="filterPharmacist" onchange="renderTable()"
+                  class="px-3 py-2 border border-emerald-200 bg-emerald-50/50 rounded-lg text-sm font-medium text-slate-700 focus:outline-none focus:border-emerald-500">
+            <option value="ALL_PHARM">ผู้ยืนยัน: ทุกคน</option>
+            <option value="UNVERIFIED">ผู้ยืนยัน: ยังไม่ยืนยัน</option>
+            <option value="ภญ.สิริกาญจน์ วงษ์จันทร์">ภญ.สิริกาญจน์ วงษ์จันทร์</option>
+            <option value="ภญ.เมธินี ภิมไพบูลย์">ภญ.เมธินี ภิมไพบูลย์</option>
+            <option value="ภญ.กิตติมา เหลืองสุนทรชัย">ภญ.กิตติมา เหลืองสุนทรชัย</option>
+            <option value="ภญ.อัมรัตน์ แสนสอน">ภญ.อัมรัตน์ แสนสอน</option>
+            <option value="ภญ.ผกามาศ ขจรโมทย์">ภญ.ผกามาศ ขจรโมทย์</option>
+            <option value="ภก.จักรพงศ์ ลีเตชะประสิทธิ์">ภก.จักรพงศ์ ลีเตชะประสิทธิ์</option>
+            <option value="ภญ.ฉัตรรมา เพ็งสุข">ภญ.ฉัตรรมา เพ็งสุข</option>
+            <option value="ภญ.ณัฐณิชา กันสุทธิ">ภญ.ณัฐณิชา กันสุทธิ</option>
+            <option value="ภญ.นฤมล นิลวิสุทธิ์">ภญ.นฤมล นิลวิสุทธิ์</option>
+            <option value="ภญ.วริษฐา ฉลวยศรี">ภญ.วริษฐา ฉลวยศรี</option>
+            <option value="ภญ.ณัชวรางค์ ทรัพย์อัดุลชัย">ภญ.ณัชวรางค์ ทรัพย์อัดุลชัย</option>
+            <option value="ภก.กรวิชญ์ โมระพัฒน์">ภก.กรวิชญ์ โมระพัฒน์</option>
+          </select>
+        </div>
+
+        <input id="searchInput" oninput="renderTable()" type="text" placeholder="ค้นหา รหัส ME, ชื่อยา, หน่วยงาน, รายละเอียด..."
+               class="w-full sm:w-72 px-3 py-2 border border-slate-200 rounded-lg text-sm focus:outline-none focus:border-emerald-500" />
       </div>
 
-      <input id="searchInput" oninput="renderTable()" type="text" placeholder="ค้นหา รหัส ME, ชื่อยา, หน่วยงาน, รายละเอียด..." 
-             class="w-full sm:w-72 px-3 py-2 border border-slate-200 rounded-lg text-sm focus:outline-none focus:border-emerald-500" />
-    </div>
-
-    <!-- Data Table -->
-    <div class="bg-white rounded-xl shadow-sm border border-emerald-100 overflow-hidden">
       <div class="overflow-x-auto">
         <table class="w-full text-left border-collapse">
           <thead>
             <tr class="bg-emerald-50 text-emerald-900 text-sm border-b border-emerald-100">
               <th class="py-3 px-4">รหัส / วันที่</th>
-              <th class="py-3 px-4">จุดเกิดเหตุ</th>
+              <th class="py-3 px-4">จุดเกิดเหตุ / เวร</th>
               <th class="py-3 px-4">ยา & การแจ้งเตือน</th>
               <th class="py-3 px-4">ประเภท & ระดับ</th>
               <th class="py-3 px-4">รายละเอียดที่ AI ถอดความ</th>
               <th class="py-3 px-4">สถานะ / ผู้ยืนยัน</th>
-              <th class="py-3 px-4 text-center">จัดการ</th>
+              <th class="py-3 px-4 text-center no-print">จัดการ</th>
             </tr>
           </thead>
           <tbody id="tableBody" class="divide-y divide-slate-100 text-sm">
@@ -137,11 +254,11 @@
           </tbody>
         </table>
       </div>
-    </div>
+    </section>
   </main>
 
   <!-- Modal ตรวจสอบและยืนยันข้อมูล -->
-  <div id="verifyModal" class="fixed inset-0 bg-slate-900/50 hidden items-center justify-center p-4 z-50">
+  <div id="verifyModal" class="fixed inset-0 bg-slate-900/50 hidden items-center justify-center p-4 z-50 no-print">
     <div class="bg-white rounded-2xl max-w-2xl w-full p-6 shadow-xl space-y-4 max-h-[90vh] overflow-y-auto">
       <div class="flex justify-between items-center border-b pb-3">
         <h2 class="text-lg font-bold text-emerald-800">ตรวจสอบและยืนยันความเสี่ยง: <span id="mRiskId"></span></h2>
@@ -185,7 +302,7 @@
           <input id="mErrorType" type="text" class="w-full border rounded-lg px-3 py-2" />
         </div>
         <div class="sm:col-span-2">
-          <label class="block font-semibold text-slate-700 mb-1">รายละเอียดเหตุการณ์ (Detail - ตรวจสอบห้ามมี HN/ชื่อผู้ป่วย)</label>
+          <label class="block font-semibold text-slate-700 mb-1">รายละเอียดเหตุการณ์ (Detail - ห้ามมี HN/ชื่อผู้ป่วย)</label>
           <textarea id="mDetail" rows="2" class="w-full border rounded-lg px-3 py-2"></textarea>
         </div>
         <div>
@@ -208,8 +325,7 @@
   </div>
 
   <script>
-    // ⚠️ นำ Web App URL (/exec) ของ Google Apps Script มาวางที่นี่
-    const WEB_APP_URL = 'https://script.google.com/macros/s/AKfycbzuo2nzErkoEWfprPCcxu-YtB8Uo3hbGO6YBKxGV7Nv1FEO2P0uwvATaxWhId-qXB5aSQ/exec';
+    const WEB_APP_URL = 'https://script.google.com/macros/s/AKfycbzuo2nzErkoEWfprPCcxu-YtB8Uo3hbGO6YBKxGV7Nv1FEO2P0uwvATaxWhld-qXB5aSQ/exec';
     const STORAGE_KEY = 'pharmrisk_selected_pharmacist';
 
     const PHARMACISTS = [
@@ -228,24 +344,141 @@
     ];
 
     let allRecords = [];
+    let filteredByPeriod = [];
     let currentFilter = 'PENDING';
-    let pharmacistChartInstance = null;
-    let statusAlertChartInstance = null;
+    let periodMode = 'ALL';
+    let charts = {};
+
+    function applyTheme() {
+      const theme = document.getElementById('themeSelect').value;
+      const body = document.body;
+      if (theme === 'mint-fresh') {
+        body.style.backgroundColor = '#eefaf5';
+      } else if (theme === 'sage-clinic') {
+        body.style.backgroundColor = '#eff6f1';
+      } else {
+        body.style.backgroundColor = '#f2fbf5';
+      }
+    }
+
+    function initDateSelectors() {
+      const now = new Date();
+      const yyyy = now.getFullYear();
+      const mm = String(now.getMonth() + 1).padStart(2, '0');
+      const dd = String(now.getDate()).padStart(2, '0');
+
+      document.getElementById('inputDay').value = `${yyyy}-${mm}-${dd}`;
+      document.getElementById('inputMonth').value = `${yyyy}-${mm}`;
+      document.getElementById('monthlyReportMonth').value = `${yyyy}-${mm}`;
+
+      const yearSel = document.getElementById('inputYear');
+      const fiscalSel = document.getElementById('inputFiscalYear');
+      for (let y = yyyy; y >= yyyy - 5; y--) {
+        const opt = document.createElement('option');
+        opt.value = y;
+        opt.textContent = `ปี ${y + 543} (${y})`;
+        yearSel.appendChild(opt);
+      }
+
+      const currentFiscal = now.getMonth() >= 9 ? yyyy + 1 : yyyy;
+      for (let fy = currentFiscal; fy >= currentFiscal - 5; fy--) {
+        const opt = document.createElement('option');
+        opt.value = fy;
+        opt.textContent = `ปีงบประมาณ ${fy + 543}`;
+        fiscalSel.appendChild(opt);
+      }
+    }
+
+    function setPeriodMode(mode) {
+      periodMode = mode;
+      document.querySelectorAll('.period-btn').forEach(btn => {
+        btn.className = 'period-btn px-3 py-1.5 rounded-lg text-xs sm:text-sm font-semibold bg-emerald-50 text-emerald-800';
+      });
+      document.getElementById('p' + mode).className = 'period-btn px-3 py-1.5 rounded-lg text-xs sm:text-sm font-semibold bg-emerald-600 text-white';
+
+      document.getElementById('inputDay').classList.add('hidden');
+      document.getElementById('inputMonth').classList.add('hidden');
+      document.getElementById('inputYear').classList.add('hidden');
+      document.getElementById('inputFiscalYear').classList.add('hidden');
+
+      if (mode === 'DAY') document.getElementById('inputDay').classList.remove('hidden');
+      if (mode === 'MONTH') document.getElementById('inputMonth').classList.remove('hidden');
+      if (mode === 'YEAR') document.getElementById('inputYear').classList.remove('hidden');
+      if (mode === 'FISCAL') document.getElementById('inputFiscalYear').classList.remove('hidden');
+
+      refreshAllViews();
+    }
+
+    function parseRecordDate(item) {
+      const riskIdStr = String(item.Risk_ID || '');
+      const m = riskIdStr.match(/ME-(\d{4})(\d{2})(\d{2})-(\d{2})(\d{2})(\d{2})/);
+      if (m) {
+        return new Date(Number(m[1]), Number(m[2]) - 1, Number(m[3]), Number(m[4]), Number(m[5]), Number(m[6]));
+      }
+      const d = new Date(item.Date);
+      return isNaN(d.getTime()) ? new Date() : d;
+    }
+
+    function getShiftName(dateObj) {
+      const hr = dateObj.getHours();
+      if (hr >= 8 && hr < 16) return 'เวรเช้า (08:00-15:59)';
+      if (hr >= 16 && hr <= 23) return 'เวรบ่าย (16:00-23:59)';
+      return 'เวรดึก (00:00-07:59)';
+    }
+
+    function filterByPeriod(records) {
+      const now = new Date();
+      let label = 'แสดงข้อมูลทั้งหมด';
+
+      const result = records.filter(item => {
+        const dt = parseRecordDate(item);
+        if (periodMode === 'DAY') {
+          const val = document.getElementById('inputDay').value;
+          label = `รายวัน: ${val}`;
+          const ymd = `${dt.getFullYear()}-${String(dt.getMonth()+1).padStart(2,'0')}-${String(dt.getDate()).padStart(2,'0')}`;
+          return ymd === val;
+        }
+        if (periodMode === 'MONTH') {
+          const val = document.getElementById('inputMonth').value;
+          label = `รายเดือน: ${val}`;
+          const ym = `${dt.getFullYear()}-${String(dt.getMonth()+1).padStart(2,'0')}`;
+          return ym === val;
+        }
+        if (periodMode === 'YEAR') {
+          const y = Number(document.getElementById('inputYear').value);
+          label = `ปี พ.ศ. ${y + 543}`;
+          return dt.getFullYear() === y;
+        }
+        if (periodMode === 'FISCAL') {
+          const fy = Number(document.getElementById('inputFiscalYear').value);
+          label = `ปีงบประมาณ ${fy + 543} (1 ต.ค. ${fy + 542} – 30 ก.ย. ${fy + 543})`;
+          const start = new Date(fy - 1, 9, 1, 0, 0, 0);
+          const end = new Date(fy, 8, 30, 23, 59, 59);
+          return dt >= start && dt <= end;
+        }
+        if (periodMode === '3Y') {
+          const threeYearsAgo = new Date(now.getFullYear() - 3, now.getMonth(), now.getDate());
+          label = 'ย้อนหลัง 3 ปี';
+          return dt >= threeYearsAgo;
+        }
+        return true;
+      });
+
+      document.getElementById('periodSummaryLabel').textContent = label;
+      return result;
+    }
 
     function initPharmacistSelect() {
       const savedName = localStorage.getItem(STORAGE_KEY);
       if (savedName) {
         const selectEl = document.getElementById('pharmacistName');
         const exists = Array.from(selectEl.options).some(opt => opt.value === savedName);
-        if (exists) {
-          selectEl.value = savedName;
-        }
+        if (exists) selectEl.value = savedName;
       }
     }
 
     function saveSelectedPharmacist() {
-      const selectedName = document.getElementById('pharmacistName').value;
-      localStorage.setItem(STORAGE_KEY, selectedName);
+      localStorage.setItem(STORAGE_KEY, document.getElementById('pharmacistName').value);
     }
 
     function extractPharmacistName(verifyStatusText) {
@@ -257,20 +490,29 @@
       try {
         const res = await fetch(WEB_APP_URL);
         const data = await res.json();
-        allRecords = data.reverse();
-        updateKPIs();
-        renderCharts();
-        renderTable();
+        allRecords = Array.isArray(data) ? data.reverse() : [];
+        refreshAllViews();
       } catch (err) {
-        document.getElementById('tableBody').innerHTML = `<tr><td colspan="7" class="py-8 text-center text-rose-500">โหลดข้อมูลไม่สำเร็จ: ${err.message}</td></tr>`;
+        document.getElementById('tableBody').innerHTML =
+          `<tr><td colspan="7" class="py-8 text-center text-red-600 font-medium">โหลดข้อมูลไม่สำเร็จ: ${err.message}</td></tr>`;
       }
     }
 
-    function updateKPIs() {
-      const total = allRecords.length;
-      const pending = allRecords.filter(r => !String(r.Verify_Status).includes('ยืนยันแล้ว')).length;
-      const verified = allRecords.filter(r => String(r.Verify_Status).includes('ยืนยันแล้ว')).length;
-      const alertCount = allRecords.filter(r => r.Drug_Alert && r.Drug_Alert !== '-').length;
+    function refreshAllViews() {
+      filteredByPeriod = filterByPeriod(allRecords);
+      updateKPIs(filteredByPeriod);
+      renderAllCharts(filteredByPeriod);
+      renderPtcReport(filteredByPeriod);
+      renderMonthlyReport();
+      renderExtraTopics(filteredByPeriod);
+      renderTable();
+    }
+
+    function updateKPIs(rows) {
+      const total = rows.length;
+      const verified = rows.filter(r => String(r.Verify_Status).includes('ยืนยันแล้ว')).length;
+      const pending = total - verified;
+      const alertCount = rows.filter(r => r.Drug_Alert && r.Drug_Alert !== '-').length;
 
       document.getElementById('kpiTotal').textContent = total;
       document.getElementById('kpiPending').textContent = pending;
@@ -278,20 +520,76 @@
       document.getElementById('kpiAlert').textContent = alertCount;
     }
 
-    function renderCharts() {
-      const countsByPharm = PHARMACISTS.map(name =>
-        allRecords.filter(r => String(r.Verify_Status).includes('ยืนยันแล้ว') && String(r.Verify_Status).includes(name)).length
-      );
+    function recreateChart(canvasId, config) {
+      if (charts[canvasId]) charts[canvasId].destroy();
+      const ctx = document.getElementById(canvasId).getContext('2d');
+      charts[canvasId] = new Chart(ctx, config);
+    }
 
-      const pharmCtx = document.getElementById('pharmacistChart').getContext('2d');
-      if (pharmacistChartInstance) pharmacistChartInstance.destroy();
-      pharmacistChartInstance = new Chart(pharmCtx, {
+    function renderAllCharts(rows) {
+      // 1A. Error Type
+      const errMap = {};
+      rows.forEach(r => {
+        const key = (r.Error_Type || 'ไม่ระบุ').split('-')[0].trim();
+        errMap[key] = (errMap[key] || 0) + 1;
+      });
+      recreateChart('errorTypeChart', {
+        type: 'bar',
+        data: {
+          labels: Object.keys(errMap),
+          datasets: [{
+            label: 'จำนวนเคส',
+            data: Object.values(errMap),
+            backgroundColor: '#16a34a',
+            borderRadius: 6
+          }]
+        },
+        options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { display: false } } }
+      });
+
+      // 1B. NCC MERP A-I
+      const levels = ['A','B','C','D','E','F','G','H','I'];
+      const levelCounts = levels.map(lv => rows.filter(r => String(r.NCC_MERP).trim().toUpperCase() === lv).length);
+      recreateChart('nccMerpChart', {
+        type: 'bar',
+        data: {
+          labels: levels,
+          datasets: [{
+            label: 'จำนวนเคส',
+            data: levelCounts,
+            backgroundColor: levels.map(lv => ['E','F','G','H','I'].includes(lv) ? '#dc2626' : '#4ade80'),
+            borderRadius: 6
+          }]
+        },
+        options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { display: false } }, scales: { y: { beginAtZero: true, ticks: { stepSize: 1 } } } }
+      });
+
+      // 2. Shift (เวรเช้า / เวรบ่าย / เวรดึก)
+      const shifts = ['เวรเช้า (08:00-15:59)', 'เวรบ่าย (16:00-23:59)', 'เวรดึก (00:00-07:59)'];
+      const shiftCounts = shifts.map(s => rows.filter(r => getShiftName(parseRecordDate(r)) === s).length);
+      recreateChart('shiftChart', {
+        type: 'doughnut',
+        data: {
+          labels: shifts,
+          datasets: [{
+            data: shiftCounts,
+            backgroundColor: ['#22c55e', '#f59e0b', '#3b82f6']
+          }]
+        },
+        options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { position: 'bottom' } } }
+      });
+
+      // เภสัชกรผู้ยืนยัน
+      const pharmCounts = PHARMACISTS.map(name =>
+        rows.filter(r => String(r.Verify_Status).includes('ยืนยันแล้ว') && String(r.Verify_Status).includes(name)).length
+      );
+      recreateChart('pharmacistChart', {
         type: 'bar',
         data: {
           labels: PHARMACISTS.map(n => n.replace(/^ภ[ญก]\./, '')),
           datasets: [{
-            label: 'จำนวนเคสที่ยืนยันแล้ว',
-            data: countsByPharm,
+            label: 'เคสที่ยืนยันแล้ว',
+            data: pharmCounts,
             backgroundColor: '#10b981',
             borderRadius: 6
           }]
@@ -301,34 +599,83 @@
           responsive: true,
           maintainAspectRatio: false,
           plugins: { legend: { display: false } },
-          scales: {
-            x: { beginAtZero: true, ticks: { stepSize: 1 } }
-          }
+          scales: { x: { beginAtZero: true, ticks: { stepSize: 1 } } }
         }
       });
 
-      const pendingCount = allRecords.filter(r => !String(r.Verify_Status).includes('ยืนยันแล้ว')).length;
-      const verifiedCount = allRecords.filter(r => String(r.Verify_Status).includes('ยืนยันแล้ว')).length;
-      const alertCount = allRecords.filter(r => r.Drug_Alert && r.Drug_Alert !== '-').length;
-
-      const statusCtx = document.getElementById('statusAlertChart').getContext('2d');
-      if (statusAlertChartInstance) statusAlertChartInstance.destroy();
-      statusAlertChartInstance = new Chart(statusCtx, {
+      // สถานะ & HAD/LASA
+      const verifiedCount = rows.filter(r => String(r.Verify_Status).includes('ยืนยันแล้ว')).length;
+      const pendingCount = rows.length - verifiedCount;
+      const alertCount = rows.filter(r => r.Drug_Alert && r.Drug_Alert !== '-').length;
+      recreateChart('statusAlertChart', {
         type: 'doughnut',
         data: {
           labels: ['รอเภสัชกรยืนยัน', 'ยืนยันแล้ว', 'กลุ่มยา HAD / LASA'],
           datasets: [{
             data: [pendingCount, verifiedCount, alertCount],
-            backgroundColor: ['#f59e0b', '#059669', '#e11d48'],
-            borderWidth: 2
+            backgroundColor: ['#f59e0b', '#059669', '#dc2626']
           }]
         },
-        options: {
-          responsive: true,
-          maintainAspectRatio: false,
-          plugins: { legend: { position: 'bottom' } }
+        options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { position: 'bottom' } } }
+      });
+    }
+
+    function buildSummaryText(title, periodText, rows) {
+      const total = rows.length;
+      const verified = rows.filter(r => String(r.Verify_Status).includes('ยืนยันแล้ว')).length;
+      const hadLasa = rows.filter(r => r.Drug_Alert && r.Drug_Alert !== '-');
+      const severe = rows.filter(r => ['E','F','G','H','I'].includes(String(r.NCC_MERP).toUpperCase()));
+
+      const drugFreq = {};
+      rows.forEach(r => {
+        if (r.Drug_Name && r.Drug_Name !== '-') {
+          drugFreq[r.Drug_Name] = (drugFreq[r.Drug_Name] || 0) + 1;
         }
       });
+      const topDrugs = Object.entries(drugFreq)
+        .sort((a, b) => b[1] - a[1])
+        .slice(0, 5)
+        .map(([d, c]) => `- ${d} (${c} ครั้ง)`)
+        .join('\n') || '- ไม่มีข้อมูลระบุชื่อยา';
+
+      return `${title}
+ช่วงข้อมูล: ${periodText}
+• จำนวนรายงานความเสี่ยงทั้งหมด: ${total} รายการ (ยืนยันแล้ว ${verified} รายการ)
+• เคสที่เกี่ยวข้องกับยา HAD / LASA: ${hadLasa.length} รายการ
+• เคสระดับความรุนแรง E–I: ${severe.length} รายการ
+• รายการยาที่พบความเสี่ยงสูงสุด:
+${topDrugs}`;
+    }
+
+    function renderPtcReport(rows) {
+      const periodText = document.getElementById('periodSummaryLabel').textContent;
+      document.getElementById('ptcReportText').textContent =
+        buildSummaryText('สรุปรายงานความเสี่ยงด้านยา (เสนอที่ประชุม PTC)', periodText, rows);
+    }
+
+    function renderMonthlyReport() {
+      const ym = document.getElementById('monthlyReportMonth').value;
+      const monthRows = allRecords.filter(item => {
+        const dt = parseRecordDate(item);
+        return `${dt.getFullYear()}-${String(dt.getMonth()+1).padStart(2,'0')}` === ym;
+      });
+      document.getElementById('monthlyReportText').textContent =
+        buildSummaryText('สรุปรายงานความเสี่ยงประจำเดือน', `เดือน ${ym}`, monthRows);
+    }
+
+    function renderExtraTopics(rows) {
+      const hadCount = rows.filter(r => String(r.Drug_Alert).includes('HAD')).length;
+      const lasaCount = rows.filter(r => String(r.Drug_Alert).includes('LASA')).length;
+      const verifiedCount = rows.filter(r => String(r.Verify_Status).includes('ยืนยันแล้ว')).length;
+
+      document.getElementById('extraHadSummary').textContent = `พบความเสี่ยงเกี่ยวกับยา HAD จำนวน ${hadCount} รายการ`;
+      document.getElementById('extraLasaSummary').textContent = `พบความเสี่ยงเกี่ยวกับยา LASA จำนวน ${lasaCount} รายการ`;
+      document.getElementById('extraVerifySummary').textContent = `ยืนยันแล้ว ${verifiedCount} จาก ${rows.length} รายการ`;
+    }
+
+    function copyReport(elementId) {
+      const text = document.getElementById(elementId).textContent;
+      navigator.clipboard.writeText(text).then(() => alert('คัดลอกข้อความสรุปรายงานเรียบร้อยแล้วครับ'));
     }
 
     function setFilter(filterType) {
@@ -343,7 +690,7 @@
       const q = document.getElementById('searchInput').value.toLowerCase();
       const pharmFilter = document.getElementById('filterPharmacist').value;
 
-      const filtered = allRecords.filter(item => {
+      const filtered = filteredByPeriod.filter(item => {
         const isVerified = String(item.Verify_Status).includes('ยืนยันแล้ว');
         if (currentFilter === 'PENDING' && isVerified) return false;
         if (currentFilter === 'VERIFIED' && !isVerified) return false;
@@ -364,13 +711,13 @@
 
       tbody.innerHTML = filtered.map(item => {
         const isVerified = String(item.Verify_Status).includes('ยืนยันแล้ว');
+        const shiftLabel = getShiftName(parseRecordDate(item));
         const badgeAlert = (item.Drug_Alert && item.Drug_Alert !== '-')
-          ? `<span class="inline-block bg-rose-100 text-rose-700 text-xs font-bold px-2 py-0.5 rounded mt-1">${item.Drug_Alert}</span>`
+          ? `<span class="inline-block bg-red-100 text-red-700 text-xs font-bold px-2 py-0.5 rounded mt-1">${item.Drug_Alert}</span>`
           : '';
         const statusBadge = !isVerified
           ? `<span class="bg-amber-100 text-amber-800 text-xs font-semibold px-2.5 py-1 rounded-full">⏳ ${item.Verify_Status}</span>`
           : `<span class="bg-emerald-100 text-emerald-800 text-xs font-semibold px-2.5 py-1 rounded-full">✅ ${item.Verify_Status}</span>`;
-
         const dateDisplay = String(item.Date).split('T')[0];
 
         return `
@@ -379,7 +726,10 @@
               <div class="font-bold text-emerald-800">${item.Risk_ID}</div>
               <div class="text-xs text-slate-400">${dateDisplay}</div>
             </td>
-            <td class="py-3 px-4 font-medium">${item.Unit}</td>
+            <td class="py-3 px-4">
+              <div class="font-medium">${item.Unit}</div>
+              <div class="text-xs text-slate-500">${shiftLabel}</div>
+            </td>
             <td class="py-3 px-4">
               <div class="font-semibold text-slate-800">${item.Drug_Name}</div>
               ${badgeAlert}
@@ -392,8 +742,8 @@
               <p class="line-clamp-2 text-slate-700">${item.Detail}</p>
             </td>
             <td class="py-3 px-4">${statusBadge}</td>
-            <td class="py-3 px-4 text-center">
-              <button onclick='openVerifyModal(${JSON.stringify(item).replace(/'/g, "&#39;")})' 
+            <td class="py-3 px-4 text-center no-print">
+              <button onclick='openVerifyModal(${JSON.stringify(item).replace(/'/g, "&#39;")})'
                       class="px-3 py-1.5 rounded-lg text-xs font-semibold ${!isVerified ? 'bg-amber-500 hover:bg-amber-600 text-white' : 'bg-slate-200 hover:bg-slate-300 text-slate-700'}">
                 ${!isVerified ? 'ตรวจสอบ / ยืนยัน' : 'แก้ไข'}
               </button>
@@ -468,7 +818,9 @@
       }
     }
 
+    initDateSelectors();
     initPharmacistSelect();
+    applyTheme();
     loadData();
   </script>
 </body>
